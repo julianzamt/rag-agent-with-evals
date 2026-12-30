@@ -73,6 +73,40 @@ Python, run once with `run_cases()` (`answerable=False` for abstention) and pass
 `stage_report`, `judge_runs`, `cost_report`, `latency_report` or `abstention_report`
 (`ia_agents.rag.diagnose`).
 
+### Results
+
+Measured on 2026-12-30 with the committed config (`k` 5, `max_distance` 1.2, `max_prompt_chars`
+9000), 702 chunks, `voyage-4` embeddings and `gemini-3.5-flash-lite`, on the full set: 32
+answerable questions and 13 that must not be answered. One run on a small set: indicative only.
+
+Retrieval (`metrics -k 1 3 5 10`):
+
+| k | hit rate | recall | precision | MRR |
+|--:|--:|--:|--:|--:|
+| 1 | 0.812 | 0.596 | 0.812 | 0.812 |
+| 3 | 0.969 | 0.849 | 0.438 | 0.885 |
+| **5** | **0.969** | **0.917** | **0.294** | **0.885** |
+| 10 | 0.969 | 0.969 | 0.163 | 0.885 |
+
+Most questions have only one or two relevant chunks, so precision falls as `k` grows. At `k` 5,
+recall is lowest for `multi_chunk` questions (0.708, 4 cases).
+
+Answers:
+
+| Measure | Result |
+|---|---|
+| Answerable questions answered | 26 of 32 |
+| Failures by stage | retrieval 1, context 0, generation 5 |
+| Unanswerable questions declined | 13 of 13 (6 by the threshold, 7 by the model) |
+| Faithfulness (26 answers) | 5.00 / 5 |
+| Relevance (26 answers) | 4.92 / 5 |
+| Latency per question | median 1.92 s, mean 2.23 s, max 11.57 s |
+| Tokens per question | about 1,530 in, 42 out |
+
+- The weak spot is over-abstention: all 5 generation failures are the model declining with a
+  relevant chunk in the prompt, on all 3 `false_premise` and 2 of the 3 `partial` questions.
+- The judge is the same model that wrote the answers, so its scores may be generous.
+
 ## Configuration
 
 `corpus/rag_config.json` holds the values tuned to the corpus and embedding model:
