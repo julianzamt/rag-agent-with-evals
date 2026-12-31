@@ -14,22 +14,44 @@ Built as the capstone project for ITBA's AI agent development course.
 | Measure | Result |
 |---|---|
 | Unanswerable questions declined | **13 of 13** (6 by the threshold, 7 by the model) |
-| Answerable questions answered | **26 of 32** |
+| Answerable questions answered | **32 of 32** (one only says the evidence lacks the answer) |
 | Retrieval at `k` 5 | hit rate **0.969**, recall **0.917**, MRR **0.885** |
-| Faithfulness (LLM judge, 26 answers) | **5.00 / 5** |
-| Relevance (LLM judge, 26 answers) | **4.92 / 5** |
-| Latency per question | median **1.92 s**, mean 2.23 s, max 11.57 s |
-| Tokens per question | about 1,530 in, 42 out |
+| Faithfulness (LLM judge, 32 answers) | **5.00 / 5** |
+| Relevance (LLM judge, 32 answers) | **4.97 / 5** |
+| Latency per question | median **3.28 s**, mean 3.16 s, max 5.03 s |
+| Tokens per question | about 1,547 in, 57 out |
 
-Measured on 2026-12-30 with the committed config, `voyage-4` embeddings and
-`gemini-3.5-flash-lite`. One run on a small set (45 questions): indicative only.
+Answers measured on 2026-12-31 and retrieval on 2026-12-30, with the committed config, `voyage-4`
+embeddings and `gemini-3.5-flash-lite`. One run on a small set (45 questions): indicative only.
 
 **Known limits**
 
-- **It abstains too often.** Of the 6 answerable questions it missed, 1 failed in retrieval and
-  5 in generation: the model declined with a relevant chunk in the prompt, on all 3
-  `false_premise` and 2 of the 3 `partial` questions.
-- **The judge is the same model that wrote the answers**, so its scores may be generous.
+- **One question still fails in retrieval** ("What does the import() expression return?"): no
+  relevant chunk reaches the top 5. The model says the evidence does not cover it, without using
+  the exact abstention phrase, so it counts as answered.
+- **The judge is the same model that wrote the answers**, so its scores may be generous: it gave
+  that answer 5 / 5 on both criteria.
+
+### Fixing over-abstention
+
+The first version declined 5 answerable questions with a relevant chunk in the prompt: all 3
+`false_premise` and 2 of the 3 `partial` ones. The system prompt told the model to abstain unless
+the evidence fully answered the question. Now it answers the part that is covered, says what is
+missing, and corrects false premises.
+
+| Measure | Before | After |
+|---|--:|--:|
+| Answerable questions answered | 26 of 32 | 32 of 32 |
+| Failures by stage (retrieval / context / generation) | 1 / 0 / 5 | 1 / 0 / 0 |
+| Unanswerable questions declined | 13 of 13 | 13 of 13 |
+| Faithfulness | 5.00 (26 answers) | 5.00 (32 answers) |
+| Relevance | 4.92 (26 answers) | 4.97 (32 answers) |
+| Tokens per question, in / out | 1,530 / 42 | 1,547 / 57 |
+| Latency, median / mean / max | 1.92 / 2.23 / 11.57 s | 3.28 / 3.16 / 5.03 s |
+
+Median latency went up. The answers are longer, but the runs were on different days, so the cause
+is not isolated. The dataset did not change, but the fix targeted failures seen in it, so these
+numbers may not generalize.
 
 <details>
 <summary>Retrieval by k</summary>
