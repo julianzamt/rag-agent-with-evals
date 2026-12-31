@@ -14,7 +14,7 @@ Built as the capstone project for ITBA's AI agent development course.
 | Measure | Result |
 |---|---|
 | Unanswerable questions declined | **13 of 13** (6 by the threshold, 7 by the model) |
-| Answerable questions answered | **32 of 32** (one only says the evidence lacks the answer) |
+| Answerable questions answered | **31 of 32** (one fails in retrieval) |
 | Retrieval at `k` 5 | hit rate **0.969**, recall **0.917**, MRR **0.885** |
 | Faithfulness (LLM judge, 32 answers) | **5.00 / 5** |
 | Relevance (LLM judge, 32 answers) | **4.97 / 5** |
@@ -27,8 +27,9 @@ embeddings and `gemini-3.5-flash-lite`. One run on a small set (45 questions): i
 **Known limits**
 
 - **One question still fails in retrieval** ("What does the import() expression return?"): no
-  relevant chunk reaches the top 5. The model says the evidence does not cover it, without using
-  the exact abstention phrase, so it counts as answered.
+  relevant chunk reaches the top 5. The model only says the evidence does not cover it, so it
+  counts as a miss here. `d-retrieval judge` does score it, because the reply is not the exact
+  abstention phrase: that is why the judge covers 32 answers.
 - **The judge is the same model that wrote the answers**, so its scores may be generous: it gave
   that answer 5 / 5 on both criteria.
 
@@ -41,7 +42,7 @@ missing, and corrects false premises.
 
 | Measure | Before | After |
 |---|--:|--:|
-| Answerable questions answered | 26 of 32 | 32 of 32 |
+| Answerable questions answered | 26 of 32 | 31 of 32 (one fails in retrieval) |
 | Failures by stage (retrieval / context / generation) | 1 / 0 / 5 | 1 / 0 / 0 |
 | Unanswerable questions declined | 13 of 13 | 13 of 13 |
 | Faithfulness | 5.00 (26 answers) | 5.00 (32 answers) |
