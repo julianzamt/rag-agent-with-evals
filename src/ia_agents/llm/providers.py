@@ -54,7 +54,7 @@ def call_anthropic(prompt, system, temperature, max_tokens, history=None, schema
             "max_tokens": max_tokens,
             "messages": request_messages("anthropic", history, prompt),
         }
-        # As in the notebook, omit temperature: some Claude models reject it.
+        # Omit temperature: some Claude models reject it.
         if system is not None:
             request["system"] = system
         if schema is not None:

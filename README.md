@@ -1,8 +1,69 @@
-# AI agents project
+# RAG agent with evals
 
-A RAG agent that answers strictly from a corpus (currently the MDN JavaScript Guide), citing
-the chunks it used, plus a general LLM chat client. Shared code is in `src/ia_agents/`;
-everything specific to the corpus is in `corpus/` (see [corpus/README.md](corpus/README.md)).
+A RAG agent in Python that answers only from a corpus, cites the chunks it used, and declines
+when the evidence is not there. It ships with an evaluation suite that measures retrieval,
+faithfulness, abstention, cost and latency, and shows which stage failed.
+
+The current corpus is the MDN JavaScript Guide (702 chunks). The code is corpus-agnostic:
+everything specific to it lives in [corpus/](corpus/README.md).
+
+Built as the capstone project for ITBA's AI agent development course.
+
+## Results
+
+| Measure | Result |
+|---|---|
+| Unanswerable questions declined | **13 of 13** (6 by the threshold, 7 by the model) |
+| Answerable questions answered | **26 of 32** |
+| Retrieval at `k` 5 | hit rate **0.969**, recall **0.917**, MRR **0.885** |
+| Faithfulness (LLM judge, 26 answers) | **5.00 / 5** |
+| Relevance (LLM judge, 26 answers) | **4.92 / 5** |
+| Latency per question | median **1.92 s**, mean 2.23 s, max 11.57 s |
+| Tokens per question | about 1,530 in, 42 out |
+
+Measured on 2026-12-30 with the committed config, `voyage-4` embeddings and
+`gemini-3.5-flash-lite`. One run on a small set (45 questions): indicative only.
+
+**Known limits**
+
+- **It abstains too often.** Of the 6 answerable questions it missed, 1 failed in retrieval and
+  5 in generation: the model declined with a relevant chunk in the prompt, on all 3
+  `false_premise` and 2 of the 3 `partial` questions.
+- **The judge is the same model that wrote the answers**, so its scores may be generous.
+
+<details>
+<summary>Retrieval by k</summary>
+
+| k | hit rate | recall | precision | MRR |
+|--:|--:|--:|--:|--:|
+| 1 | 0.812 | 0.596 | 0.812 | 0.812 |
+| 3 | 0.969 | 0.849 | 0.438 | 0.885 |
+| **5** | **0.969** | **0.917** | **0.294** | **0.885** |
+| 10 | 0.969 | 0.969 | 0.163 | 0.885 |
+
+Most questions have only one or two relevant chunks, so precision falls as `k` grows. At `k` 5,
+recall is lowest for `multi_chunk` questions (0.708, 4 cases).
+
+</details>
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q[Question] --> R[Retrieve top k]
+    R --> T{Within max distance?}
+    T -- none --> N[No evidence<br/>no LLM call]
+    T -- yes --> P[Fit into prompt budget]
+    P --> L[LLM answers<br/>from evidence only]
+    L -- insufficient --> A[Abstain]
+    L -- answered --> C[Check citations]
+```
+
+- **Two chances to say no:** a distance threshold before the LLM call, and the model itself after it.
+- **Checked citations:** a citation to a chunk the model was never given is flagged in the log.
+- **Interchangeable providers:** Google, Bedrock, Anthropic, OpenAI and Ollama for answers; Google,
+  OpenAI, Ollama and Voyage for embeddings.
+- **Offline tests:** they fake the LLM and embedding providers, so they need no API keys.
 
 ## Setup
 
@@ -73,39 +134,7 @@ Python, run once with `run_cases()` (`answerable=False` for abstention) and pass
 `stage_report`, `judge_runs`, `cost_report`, `latency_report` or `abstention_report`
 (`ia_agents.rag.diagnose`).
 
-### Results
-
-Measured on 2026-12-30 with the committed config (`k` 5, `max_distance` 1.2, `max_prompt_chars`
-9000), 702 chunks, `voyage-4` embeddings and `gemini-3.5-flash-lite`, on the full set: 32
-answerable questions and 13 that must not be answered. One run on a small set: indicative only.
-
-Retrieval (`metrics -k 1 3 5 10`):
-
-| k | hit rate | recall | precision | MRR |
-|--:|--:|--:|--:|--:|
-| 1 | 0.812 | 0.596 | 0.812 | 0.812 |
-| 3 | 0.969 | 0.849 | 0.438 | 0.885 |
-| **5** | **0.969** | **0.917** | **0.294** | **0.885** |
-| 10 | 0.969 | 0.969 | 0.163 | 0.885 |
-
-Most questions have only one or two relevant chunks, so precision falls as `k` grows. At `k` 5,
-recall is lowest for `multi_chunk` questions (0.708, 4 cases).
-
-Answers:
-
-| Measure | Result |
-|---|---|
-| Answerable questions answered | 26 of 32 |
-| Failures by stage | retrieval 1, context 0, generation 5 |
-| Unanswerable questions declined | 13 of 13 (6 by the threshold, 7 by the model) |
-| Faithfulness (26 answers) | 5.00 / 5 |
-| Relevance (26 answers) | 4.92 / 5 |
-| Latency per question | median 1.92 s, mean 2.23 s, max 11.57 s |
-| Tokens per question | about 1,530 in, 42 out |
-
-- The weak spot is over-abstention: all 5 generation failures are the model declining with a
-  relevant chunk in the prompt, on all 3 `false_premise` and 2 of the 3 `partial` questions.
-- The judge is the same model that wrote the answers, so its scores may be generous.
+The latest measurements are in [Results](#results).
 
 ## Configuration
 
@@ -153,7 +182,7 @@ result.structured, result.report
 - `src/ia_agents/schemas/`, `src/ia_agents/tools/`: Pydantic models and tool groups.
 - `corpus/`: raw and clean corpus, chunk report, `rag_config.json`, eval datasets.
 - `tests/`: offline tests (`python -m unittest discover tests`).
-- `clases/`: course notebooks (reference only). `data/`: local state, not in Git.
+- `data/`: local state, not in Git.
 
 ## Design notes
 
